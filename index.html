@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fuel Tracker - Debug Version</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f0f0f0;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background: #2E7D32;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background: #1B5E20;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+            display: none;
+        }
+        .status.error {
+            background: #ffebee;
+            color: #c62828;
+            display: block;
+        }
+        .status.success {
+            background: #e8f5e9;
+            color: #2E7D32;
+            display: block;
+        }
+        .debug {
+            background: #f5f5f5;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Fuel Tracker Setup - Debug Mode</h1>
+        
+        <div id="status" class="status"></div>
+        
+        <div id="debugInfo" class="debug">
+            Debug Info will appear here...
+        </div>
+        
+        <label for="webAppUrl">Web App URL:</label>
+        <input type="text" id="webAppUrl" placeholder="https://script.google.com/macros/s/.../exec">
+        
+        <label for="sheetName">Sheet Name:</label>
+        <input type="text" id="sheetName" value="Sheet1" placeholder="Sheet1">
+        
+        <button onclick="testConnection()">Test Connection</button>
+        <br><br>
+        <button onclick="saveAndContinue()">Save & Continue</button>
+        
+        <br><br>
+        <div id="results" style="display:none;">
+            <h3>Connection Test Results:</h3>
+            <div id="testResults" class="debug"></div>
+        </div>
+    </div>
+
+    <script>
+        // Debug info
+        function log(message) {
+            const debugDiv = document.getElementById('debugInfo');
+            debugDiv.innerHTML += message + '<br>';
+            console.log(message);
+        }
+        
+        // Show status
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = 'status ' + type;
+            statusDiv.style.display = 'block';
+        }
+        
+        // Test connection to Web App
+        async function testConnection() {
+            const url = document.getElementById('webAppUrl').value.trim();
+            const sheetName = document.getElementById('sheetName').value.trim() || 'Sheet1';
+            
+            log('Testing URL: ' + url);
+            log('Sheet Name: ' + sheetName);
+            
+            if (!url) {
+                showStatus('Please enter a Web App URL', 'error');
+                return;
+            }
+            
+            if (!url.includes('/s/') || !url.endsWith('/exec')) {
+                showStatus('URL format looks wrong. Should contain /s/ and end with /exec', 'error');
+                return;
+            }
+            
+            showStatus('Testing connection...', 'success');
+            
+            try {
+                const testUrl = url + '?sheetName=' + encodeURIComponent(sheetName) + '&range=B1:B2';
+                log('Fetching: ' + testUrl);
+                
+                const response = await fetch(testUrl);
+                const text = await response.text();
+                
+                log('Response received: ' + text.substring(0, 200) + '...');
+                
+                let data;
+                try {
+                    data = JSON.parse(text);
+                } catch (e) {
+                    log('Error parsing JSON: ' + e.message);
+                    showStatus('Invalid response from server. Check your Web App deployment.', 'error');
+                    return;
+                }
+                
+                document.getElementById('results').style.display = 'block';
+                
+                if (data.success) {
+                    showStatus('✓ Connection successful! Found ' + (data.values ? data.values.length : 0) + ' rows', 'success');
+                    document.getElementById('testResults').innerHTML = 
+                        'Success: true<br>' +
+                        'Rows found: ' + (data.values ? data.values.length : 0) + '<br>' +
+                        'First few values: ' + JSON.stringify(data.values ? data.values.slice(0, 3) : []);
+                } else {
+                    showStatus('Connection failed: ' + data.message, 'error');
+                    document.getElementById('testResults').innerHTML = 'Error: ' + data.message;
+                }
+                
+            } catch (error) {
+                log('Fetch error: ' + error.message);
+                showStatus('Connection error: ' + error.message, 'error');
+                document.getElementById('testResults').innerHTML = 'Network error: ' + error.message;
+            }
+        }
+        
+        // Save and continue
+        function saveAndContinue() {
+            try {
+                log('saveAndContinue() called');
+                
+                const url = document.getElementById('webAppUrl').value.trim();
+                const sheetName = document.getElementById('sheetName').value.trim() || 'Sheet1';
+                
+                log('URL: ' + url);
+                log('Sheet: ' + sheetName);
+                
+                if (!url) {
+                    showStatus('Please enter a Web App URL', 'error');
+                    return;
+                }
+                
+                // Try to save to localStorage
+                try {
+                    localStorage.setItem('fuelTracker_webAppUrl', url);
+                    localStorage.setItem('fuelTracker_sheetName', sheetName);
+                    log('✓ Saved to localStorage successfully');
+                } catch (e) {
+                    log('✗ localStorage error: ' + e.message);
+                    showStatus('Could not save settings: ' + e.message, 'error');
+                    return;
+                }
+                
+                // Test that we can read it back
+                const savedUrl = localStorage.getItem('fuelTracker_webAppUrl');
+                const savedSheet = localStorage.getItem('fuelTracker_sheetName');
+                
+                log('Read back URL: ' + savedUrl);
+                log('Read back Sheet: ' + savedSheet);
+                
+                if (savedUrl === url) {
+                    showStatus('Settings saved! Redirecting to main app...', 'success');
+                    log('✓ Settings verified');
+                    
+                    // Redirect to main app after 2 seconds
+                    setTimeout(() => {
+                        // Go back to the main app page
+                        window.location.href = window.location.href.replace(/[^/]*$/, 'index.html');
+                    }, 2000);
+                } else {
+                    showStatus('Settings verification failed', 'error');
+                    log('✗ Saved URL does not match');
+                }
+                
+            } catch (error) {
+                log('Unexpected error: ' + error.message);
+                showStatus('Unexpected error: ' + error.message, 'error');
+            }
+        }
+        
+        // Initial check
+        window.addEventListener('load', () => {
+            log('Page loaded');
+            log('Browser: ' + navigator.userAgent);
+            log('localStorage available: ' + (typeof(Storage) !== "undefined"));
+            
+            const existingUrl = localStorage.getItem('fuelTracker_webAppUrl');
+            const existingSheet = localStorage.getItem('fuelTracker_sheetName');
+            
+            if (existingUrl) {
+                log('Found existing URL: ' + existingUrl);
+                document.getElementById('webAppUrl').value = existingUrl;
+            }
+            if (existingSheet) {
+                log('Found existing sheet: ' + existingSheet);
+                document.getElementById('sheetName').value = existingSheet;
+            }
+        });
+    </script>
+</body>
+</html>
